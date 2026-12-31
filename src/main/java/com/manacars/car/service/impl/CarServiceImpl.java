@@ -48,6 +48,7 @@ public class CarServiceImpl implements CarService {
         this.carMapper = carMapper;
     }
 
+    // Create a new car listing
     @Override
     public CarResponse createCar(CarRequest request) {
 
@@ -91,11 +92,13 @@ public class CarServiceImpl implements CarService {
         car.setLocation(location);
         car.setSellerId(request.getSellerId());
 
+        // Every new listing requires admin approval
         car.setListingStatus(ListingStatus.PENDING_APPROVAL);
 
         return carMapper.toResponse(carRepository.save(car));
     }
 
+    // Public: Get only approved cars
     @Override
     @Transactional(readOnly = true)
     public List<CarResponse> getApprovedCars() {
@@ -108,6 +111,7 @@ public class CarServiceImpl implements CarService {
                 .toList();
     }
 
+    // Public: Get approved car details
     @Override
     @Transactional(readOnly = true)
     public CarResponse getCarById(Long id) {
@@ -121,6 +125,7 @@ public class CarServiceImpl implements CarService {
         return carMapper.toResponse(car);
     }
 
+    // Seller: Get listings belonging to a seller
     @Override
     @Transactional(readOnly = true)
     public List<CarResponse> getCarsBySeller(Long sellerId) {
@@ -131,6 +136,7 @@ public class CarServiceImpl implements CarService {
                 .toList();
     }
 
+    // Update an existing listing
     @Override
     public CarResponse updateCar(Long id, CarRequest request) {
 
@@ -159,7 +165,7 @@ public class CarServiceImpl implements CarService {
                 .filter(item -> Boolean.TRUE.equals(item.getActive()))
                 .orElseThrow(() -> new RuntimeException("Location not found"));
 
-        if (location.getType() != com.manacars.location.entity.LocationType.TOWN) {
+        if (location.getType() != LocationType.MANDAL) {
             throw new RuntimeException("Please select a town");
         }
 
@@ -178,13 +184,83 @@ public class CarServiceImpl implements CarService {
         car.setDescription(request.getDescription());
         car.setLocation(location);
 
-        // A modified listing must be reviewed again.
+        // Modified listing must be reviewed again
         car.setListingStatus(ListingStatus.PENDING_APPROVAL);
 
         return carMapper.toResponse(carRepository.save(car));
     }
 
-    @Override
+    // Admin: Get all listings regardless of status
+    @Transactional(readOnly = true)
+    public List<CarResponse> getAllCarsForAdmin() {
+
+        return carRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .map(carMapper::toResponse)
+                .toList();
+    }
+
+    // Admin: Get only pending approval listings
+    @Transactional(readOnly = true)
+    public List<CarResponse> getPendingApprovalCars() {
+
+        return carRepository
+                .findByListingStatusOrderByCreatedAtDesc(
+                        ListingStatus.PENDING_APPROVAL)
+                .stream()
+                .map(carMapper::toResponse)
+                .toList();
+    }
+
+    // Admin: Approve a pending listing
+    public CarResponse approveCar(Long id) {
+
+        Car car = carRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Car not found"));
+
+        if (car.getListingStatus() != ListingStatus.PENDING_APPROVAL) {
+            throw new RuntimeException(
+                    "Only pending listings can be approved");
+        }
+
+        car.setListingStatus(ListingStatus.APPROVED);
+
+        return carMapper.toResponse(carRepository.save(car));
+    }
+
+    // Admin: Reject a pending listing
+    public CarResponse rejectCar(Long id) {
+
+        Car car = carRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Car not found"));
+
+        if (car.getListingStatus() != ListingStatus.PENDING_APPROVAL) {
+            throw new RuntimeException(
+                    "Only pending listings can be rejected");
+        }
+
+        car.setListingStatus(ListingStatus.REJECTED);
+
+        return carMapper.toResponse(carRepository.save(car));
+    }
+
+    // Mark an approved listing as sold
+    public CarResponse markCarAsSold(Long id) {
+
+        Car car = carRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Car not found"));
+
+        if (car.getListingStatus() != ListingStatus.APPROVED) {
+            throw new RuntimeException(
+                    "Only approved listings can be marked as sold");
+        }
+
+        car.setListingStatus(ListingStatus.SOLD);
+
+        return carMapper.toResponse(carRepository.save(car));
+    }
+
+    // Deactivate a listing
     public void deactivateCar(Long id) {
 
         Car car = carRepository.findById(id)
@@ -195,6 +271,7 @@ public class CarServiceImpl implements CarService {
         carRepository.save(car);
     }
 
+    // Validate manufacturing and registration years
     private void validateCarYear(CarRequest request) {
 
         int currentYear = Year.now().getValue();

@@ -13,9 +13,13 @@ public interface CarRepository extends
         JpaRepository<Car, Long>,
         JpaSpecificationExecutor<Car> {
 
+    // Get all cars belonging to a seller
     List<Car> findBySellerIdOrderByCreatedAtDesc(Long sellerId);
 
+    // Get cars by listing status
     List<Car> findByListingStatusOrderByCreatedAtDesc(
             ListingStatus listingStatus);
-}
 
+    // Admin: Get all cars regardless of listing status
+    List<Car> findAllByOrderByCreatedAtDesc();
+}
